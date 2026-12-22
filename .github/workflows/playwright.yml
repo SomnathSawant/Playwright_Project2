@@ -1,0 +1,79 @@
+
+name: Playwright Automation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  playwright-tests:
+    name: Playwright Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      ENV: QA
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+
+      - name: Create QA environment file
+        env:
+          QA_BASE_URL: ${{ secrets.QA_BASE_URL }}
+          QA_TEST_USER_EMAIL: ${{ secrets.QA_TEST_USER_EMAIL }}
+          QA_TEST_USER_PASSWORD: ${{ secrets.QA_TEST_USER_PASSWORD }}
+        run: |
+          mkdir -p environments
+          node -e "
+          const fs = require('fs');
+          const values = [
+            'BASE_URL=' + JSON.stringify(process.env.QA_BASE_URL || ''),
+            'TEST_USER_EMAIL=' + JSON.stringify(process.env.QA_TEST_USER_EMAIL || ''),
+            'TEST_USER_PASSWORD=' + JSON.stringify(process.env.QA_TEST_USER_PASSWORD || '')
+          ];
+          if (!process.env.QA_BASE_URL) throw new Error('QA_BASE_URL secret is missing');
+          fs.writeFileSync('environments/QA.env', values.join('\n') + '\n');
+          "
+
+      - name: TypeScript validation
+        run: npm run typecheck
+
+      - name: Run Playwright tests
+        run: npm test
+
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-html-report
+          path: reports/html/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
