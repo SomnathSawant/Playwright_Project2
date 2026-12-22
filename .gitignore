@@ -1,0 +1,38 @@
+
+# Dependencies
+node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Playwright reports
+playwright-report/
+test-results/
+blob-report/
+reports/
+
+# Authentication storage
+session/storage/
+playwright/.auth/
+
+# Logs
+*.log
+logs/
+
+# TypeScript build output
+dist/
+*.tsbuildinfo
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment secrets
+environments/*.env
+!.env.example

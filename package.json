@@ -1,0 +1,36 @@
+{
+  "name": "qa_automation_labs_playwright_ts",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test",
+    "test:qa": "cross-env ENV=QA playwright test",
+    "test:uat": "cross-env ENV=UAT playwright test",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "report": "playwright show-report reports/html",
+    "typecheck": "tsc --noEmit",
+    "test:session:policy": "playwright test tests/auth/session-policy.spec.ts --project=chromium --workers=1",
+    "test:session:counter": "playwright test tests/auth/session-counter.spec.ts --project=chromium --workers=1",
+    "test:session:reuse": "playwright test tests/auth/session-reuse.spec.ts --project=chromium --workers=1",
+    "test:session:parallel": "playwright test tests/auth/parallel-session.spec.ts --project=chromium --workers=4",
+    "test:session": "npm run test:session:policy && npm run test:session:counter && npm run test:session:reuse && npm run test:session:parallel"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "cross-env": "^10.1.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0"
+  }
+}

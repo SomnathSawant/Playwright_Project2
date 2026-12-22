@@ -1,0 +1,16 @@
+{
+  "searchProducts": {
+    "validProduct": "Laptop",
+    "invalidProduct": "ProductNotFound123"
+  },
+  "cart": {
+    "quantity": 2
+  },
+  "checkout": {
+    "firstName": "Playwright",
+    "lastName": "Tester",
+    "address": "Test Street",
+    "city": "Bangalore",
+    "postalCode": "560001"
+  }
+}
