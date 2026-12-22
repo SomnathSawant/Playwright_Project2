@@ -1,110 +1,171 @@
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../../fixtures/test-fixtures';
+import {
+    addTestMetadata,
+    recordActualResult
+} from '../../utils/reporting/test-metadata';
+
 import fs from 'fs';
 import path from 'path';
+
 import { SessionManager } from '../../utils/session/session-manager';
 
-const metadataFile = path.resolve(
-    process.cwd(),
-    'session',
-    'storage',
-    'session-metadata.json'
-);
+test.describe('Session Policy Tests', () => {
 
-interface TestMetadata {
-    createdAt: number;
-    expiresAt: number;
-    testCount: number;
-}
+    // TC_SESSION_002
+    test('Verify session renewal policy for fresh, threshold and expired sessions', async (
+        {},
+        testInfo
+    ) => {
 
-function updateMetadata(metadata: TestMetadata): void {
-    fs.writeFileSync(
-        metadataFile,
-        JSON.stringify(metadata, null, 4),
-        'utf-8'
-    );
-}
+        addTestMetadata(
+            testInfo,
+            'TC_SESSION_002',
+            'A fresh session should not renew. A session at the 50-test renewal threshold or an expired session should renew.'
+        );
 
-function readMetadata(): TestMetadata {
-    return JSON.parse(
-        fs.readFileSync(metadataFile, 'utf-8')
-    ) as TestMetadata;
-}
+        const storageDirectory = path.resolve(
+            process.cwd(),
+            'session',
+            'storage'
+        );
 
-test('Verify session renewal policy', async () => {
-    await SessionManager.withSessionLock(async () => {
+        const metadataFile = path.join(
+            storageDirectory,
+            'session-metadata.json'
+        );
+
+        const authFile = path.join(
+            storageDirectory,
+            'auth.json'
+        );
+
+        fs.mkdirSync(storageDirectory, { recursive: true });
+
         const originalMetadata = fs.existsSync(metadataFile)
-            ? fs.readFileSync(metadataFile, 'utf-8')
+            ? fs.readFileSync(metadataFile)
             : null;
 
+        const originalAuth = fs.existsSync(authFile)
+            ? fs.readFileSync(authFile)
+            : null;
+
+        let renewalCalls = 0;
+
+        const renewSession = async (): Promise<void> => {
+            renewalCalls++;
+        };
+
+        const writeMetadata = (
+            testCount: number,
+            createdAt: number,
+            expiresAt: number
+        ): void => {
+
+            fs.writeFileSync(
+                metadataFile,
+                JSON.stringify({
+                    createdAt,
+                    expiresAt,
+                    testCount
+                }, null, 4),
+                'utf-8'
+            );
+        };
+
         try {
-            // Scenario 1: Fresh session
-            SessionManager.createSessionMetadata();
-
-            expect(
-                SessionManager.isSessionRenewalRequired()
-            ).toBe(false);
-
-            console.log('Fresh session: Renewal not required.');
-
-            // Scenario 2: Expired session
-            const expiredMetadata = readMetadata();
-
-            expiredMetadata.expiresAt = Date.now() - 1000;
-            updateMetadata(expiredMetadata);
-
-            expect(SessionManager.isSessionExpired()).toBe(true);
-            expect(
-                SessionManager.isSessionRenewalRequired()
-            ).toBe(true);
-
-            console.log('Expired session: Renewal required.');
-
-            // Scenario 3: 49 executions
-            SessionManager.createSessionMetadata();
-
-            const metadataAt49 = readMetadata();
-            metadataAt49.testCount = 49;
-            updateMetadata(metadataAt49);
-
-            expect(
-                SessionManager.isTestCountExceeded()
-            ).toBe(false);
-
-            expect(
-                SessionManager.isSessionRenewalRequired()
-            ).toBe(false);
-
-            console.log('Test count 49: Renewal not required.');
-
-            // Scenario 4: 50 executions
-            const metadataAt50 = readMetadata();
-            metadataAt50.testCount = 50;
-            updateMetadata(metadataAt50);
-
-            expect(
-                SessionManager.isTestCountExceeded()
-            ).toBe(true);
-
-            expect(
-                SessionManager.isSessionRenewalRequired()
-            ).toBe(true);
-
-            console.log('Test count 50: Renewal required.');
-
-        } finally {
-            // Restore the original session metadata.
-            if (originalMetadata !== null) {
-                fs.writeFileSync(
-                    metadataFile,
-                    originalMetadata,
-                    'utf-8'
-                );
-            } else {
-                fs.rmSync(metadataFile, { force: true });
+            // prepareSession checks only whether the auth file exists.
+            // A placeholder is sufficient for this unit-level test.
+            if (!fs.existsSync(authFile)) {
+                fs.writeFileSync(authFile, '{}', 'utf-8');
             }
 
-            console.log('Original session metadata restored.');
+            const now = Date.now();
+            const sessionDuration = 30 * 60 * 1000;
+
+            // Scenario 1: Fresh session.
+            writeMetadata(
+                10,
+                now,
+                now + sessionDuration
+            );
+
+            const freshResult = await SessionManager.prepareSession(
+                authFile,
+                renewSession,
+                true
+            );
+
+            const freshRenewalCalls = renewalCalls;
+
+            // Scenario 2: Test count reaches renewal threshold.
+            // Current count 49 means the next execution reaches 50.
+            writeMetadata(
+                49,
+                now,
+                now + sessionDuration
+            );
+
+            const thresholdResult = await SessionManager.prepareSession(
+                authFile,
+                renewSession,
+                true
+            );
+
+            const thresholdRenewalCalls = renewalCalls;
+
+            // Scenario 3: Expired session.
+            writeMetadata(
+                10,
+                now - sessionDuration - 1000,
+                now - 1000
+            );
+
+            const expiredResult = await SessionManager.prepareSession(
+                authFile,
+                renewSession,
+                true
+            );
+
+            const expiredRenewalCalls = renewalCalls;
+
+            const actualResult =
+                `Fresh session: renewed=${freshResult.renewed}, count=${freshResult.testCount}. ` +
+                `Threshold session: renewed=${thresholdResult.renewed}, count=${thresholdResult.testCount}. ` +
+                `Expired session: renewed=${expiredResult.renewed}, count=${expiredResult.testCount}. ` +
+                `Total renewal calls=${renewalCalls}.`;
+
+            recordActualResult(testInfo, actualResult);
+
+            // Fresh session should continue without renewal.
+            expect(freshResult.renewed).toBe(false);
+            expect(freshResult.testCount).toBe(11);
+            expect(freshRenewalCalls).toBe(0);
+
+            // Threshold session should renew before reaching 50.
+            expect(thresholdResult.renewed).toBe(true);
+            expect(thresholdResult.testCount).toBe(1);
+            expect(thresholdRenewalCalls).toBe(1);
+
+            // Expired session should renew.
+            expect(expiredResult.renewed).toBe(true);
+            expect(expiredResult.testCount).toBe(1);
+            expect(expiredRenewalCalls).toBe(2);
+
+        } finally {
+            // Restore original metadata.
+            if (originalMetadata) {
+                fs.writeFileSync(metadataFile, originalMetadata);
+            } else if (fs.existsSync(metadataFile)) {
+                fs.unlinkSync(metadataFile);
+            }
+
+            // Restore original authentication file.
+            if (originalAuth) {
+                fs.writeFileSync(authFile, originalAuth);
+            } else if (fs.existsSync(authFile)) {
+                fs.unlinkSync(authFile);
+            }
         }
     });
 });

@@ -1,7 +1,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { SessionLock } from './session-lock';
+import { SessionLock } from './session-lock.ts';
 
 interface SessionMetadata {
     createdAt: number;

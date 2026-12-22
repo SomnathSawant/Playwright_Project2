@@ -19,15 +19,16 @@ export default defineConfig({
     },
 
     reporter: [
-        ['list'],
-        [
-            'html',
-            {
-                outputFolder: 'reports/html',
-                open: 'never'
-            }
-        ]
+    ['list'],
+    [
+        'html',
+        {
+            outputFolder: 'reports/html',
+            open: 'never'
+        }
     ],
+    ['./reporters/excel-reporter.ts']
+],
 
     outputDir: 'test-results',
 

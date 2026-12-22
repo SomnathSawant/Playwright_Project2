@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "playwright test",
+    "test": "playwright test --project=chromium --project=firefox",
     "test:qa": "cross-env ENV=QA playwright test",
     "test:uat": "cross-env ENV=UAT playwright test",
     "test:chromium": "playwright test --project=chromium",
@@ -16,7 +16,8 @@
     "test:session:counter": "playwright test tests/auth/session-counter.spec.ts --project=chromium --workers=1",
     "test:session:reuse": "playwright test tests/auth/session-reuse.spec.ts --project=chromium --workers=1",
     "test:session:parallel": "playwright test tests/auth/parallel-session.spec.ts --project=chromium --workers=4",
-    "test:session": "npm run test:session:policy && npm run test:session:counter && npm run test:session:reuse && npm run test:session:parallel"
+    "test:session": "npm run test:session:policy && npm run test:session:counter && npm run test:session:reuse && npm run test:session:parallel",
+    "test:all-browsers": "playwright test"
   },
   "keywords": [],
   "author": "",
